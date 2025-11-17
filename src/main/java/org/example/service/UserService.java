@@ -6,7 +6,8 @@ import org.springframework.http.ResponseEntity;
 import java.util.List;
 
 public interface UserService {
-    ResponseEntity<String> getAllUsers();
+    String test();
+    ResponseEntity<String> init();
     String saveUser(User user);
     String updateUser(User user);
     String deleteUser(Long userId);

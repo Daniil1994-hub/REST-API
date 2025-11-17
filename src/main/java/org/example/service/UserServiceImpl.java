@@ -27,24 +27,52 @@ public class UserServiceImpl implements UserService {
         return sessionId;
     }
 
+    public String test() {
+        RestTemplate restTemplate = new RestTemplate();
+
+        // 1. Получение всех пользователей и сохранение session id
+        ResponseEntity<String> response = restTemplate.exchange(
+                BASE_URL, HttpMethod.GET, null, String.class);
+
+        String sessionId = response.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        System.out.println("Session ID: " + sessionId);
+
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("Cookie", sessionId);
+
+        // 2. Сохранение пользователя
+        User newUser = new User(3L, "James", "Brown", (byte) 30);
+        HttpEntity<User> createRequest = new HttpEntity<>(newUser, headers);
+        String code1 = restTemplate.postForEntity(BASE_URL, createRequest, String.class).getBody();
+
+        // 3. Изменение пользователя
+        newUser.setName("Thomas");
+        newUser.setLastName("Shelby");
+        HttpEntity<User> updateRequest = new HttpEntity<>(newUser, headers);
+        String code2 = restTemplate.exchange(BASE_URL, HttpMethod.PUT, updateRequest, String.class).getBody();
+
+        // 4. Удаление пользователя
+        HttpEntity<String> deleteRequest = new HttpEntity<>(headers);
+        String code3 = restTemplate.exchange(BASE_URL + "/3", HttpMethod.DELETE, deleteRequest, String.class).getBody();
+
+        String finalCode = code1 + code2 + code3;
+        System.out.println("CODE: " + finalCode);
+        return finalCode;
+    }
+
     // 1. Получение всех пользователей и сохранение session id
-    public ResponseEntity<String> getAllUsers() {
+    public ResponseEntity<String> init() {
         ResponseEntity<String> response = restTemplate.getForEntity(BASE_URL, String.class);
 
         // Извлекаем session id из cookies
         List<String> cookies = response.getHeaders().get("Set-Cookie");
+        cookies.forEach(System.out::println);
         if (cookies != null && !cookies.isEmpty()) {
             for (String cookie : cookies) {
                 if (cookie.contains("JSESSIONID")) {
-                    sessionId = cookie.split(";")[0];
+                    sessionId = cookie;
                     System.out.println("Session ID получен: " + sessionId);
-
-                    // Логируем в БД
-                    User logUser = new User();
-                    logUser.setName("SESSION_INIT");
-                    logUser.setLastName("Session initialized: " + sessionId.substring(0, Math.min(sessionId.length(), 50)));
-                    userRepository.save(logUser);
-                    break;
                 }
             }
         }
@@ -57,10 +85,7 @@ public class UserServiceImpl implements UserService {
         if (sessionId == null) {
             throw new IllegalStateException("Session ID не установлен! Сначала выполните getAllUsers()");
         }
-
-        // Сохраняем пользователя в нашу БД перед отправкой на внешний API
-        User savedUser = userRepository.save(user);
-        System.out.println("Пользователь сохранен в локальную БД с ID: " + savedUser.getId());
+        System.out.println("saveUser: " + sessionId);
 
         HttpHeaders headers = createHeadersWithSession();
         HttpEntity<User> request = new HttpEntity<>(user, headers);
@@ -75,12 +100,7 @@ public class UserServiceImpl implements UserService {
         if (sessionId == null) {
             throw new IllegalStateException("Session ID не установлен! Сначала выполните getAllUsers()");
         }
-
-        // Обновляем пользователя в нашей БД
-        if (userRepository.existsById(user.getId())) {
-            userRepository.save(user);
-            System.out.println("Пользователь обновлен в локальной БД: " + user.getId());
-        }
+        System.out.println("updateUser: " + sessionId);
 
         HttpHeaders headers = createHeadersWithSession();
         HttpEntity<User> request = new HttpEntity<>(user, headers);
@@ -111,18 +131,13 @@ public class UserServiceImpl implements UserService {
                 String.class
         );
 
-        if (userRepository.existsById(userId)) {
-            userRepository.deleteById(userId);
-            System.out.println("Пользователь удален из локальной БД: " + userId);
-        }
-
         return response.getBody();
     }
 
     private HttpHeaders createHeadersWithSession() {
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        headers.set("Cookie", sessionId);
+        //headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.add("Cookie", sessionId);
         return headers;
     }
 }

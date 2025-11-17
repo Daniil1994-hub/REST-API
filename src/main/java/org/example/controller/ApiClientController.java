@@ -3,15 +3,16 @@ package org.example.controller;
 import org.example.model.User;
 import org.example.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestTemplate;
 
 //Ответный код : 5ebfebe7cb97bbd25d
 
 @RestController
 @RequestMapping("/api/local")
 public class ApiClientController {
-
+    private static final String URL = "http://94.198.50.185:7081/api/users";
     private final UserService userService;
 
     @Autowired
@@ -20,8 +21,13 @@ public class ApiClientController {
     }
 
     @GetMapping("/init")
-    public ResponseEntity<String> initializeSession() {
-        return userService.getAllUsers();
+    public String initializeSession() {
+        return userService.test();
+    }
+
+    @GetMapping("/users")
+    public ResponseEntity<String> getAllUsers() {
+        return userService.init();
     }
 
     @PostMapping("/users")
